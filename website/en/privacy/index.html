@@ -41,7 +41,7 @@
 <p class="note">Courtesy translation. The German <a href="/datenschutz/">Datenschutzerklärung</a> is the legally binding version.</p>
 
 <h2>In short</h2>
-<p>The Moonlight Commander app does not collect any personal data. It only looks for new versions if you allow it, and sends nothing about you when it does. Connections to other computers only occur when you open one yourself or share folders. This website is hosted on GitHub Pages, sets no cookies and measures its reach anonymously with Matomo on my own server.</p>
+<p>The Moonlight Commander app does not collect any personal data. It only looks for new versions if you allow it, and sends nothing about you when it does. Connections to other computers only occur when you open one yourself or share folders. The same applies to the standalone app Moonlight Edit; apart from the update check you allow, it makes no connections at all. This website is hosted on GitHub Pages, sets no cookies and measures its reach anonymously with Matomo on my own server.</p>
 
 <h2>Controller</h2>
 <p>
@@ -60,6 +60,14 @@
   <li>On first launch, the app asks whether it may check for new versions at startup. Only if you agree does it fetch https://api.github.com/repos/patrickdoern/mc/releases/latest, at most once every 24 hours. The same happens when you choose "Check for Updates …" in the menu. No personal data is sent. Technically, GitHub inevitably sees your IP address and the user agent "Moonlight-Commander/&lt;version&gt;" with the app's version number; GitHub's privacy statement applies to this. The legal basis is your consent (Art. 6(1)(a) GDPR), which you can withdraw at any time in the settings under "Check for updates at startup". The app downloads and installs nothing by itself; if a newer version exists, it only shows a notice with a link to the download page.</li>
   <li>On request, the app stores a server password (SFTP, FTP, SMB) in your Mac's keychain. It leaves the Mac only to sign in to the respective server and can be deleted again under "Command → Saved Passwords". For the direct connection, the app creates a key and a certificate "Moonlight Commander" in the keychain on first use; the key never leaves the Mac, and the certificate is only seen by the Mac you connect to.</li>
   <li>Settings such as folders, sorting, color scheme, hotlist and the history of viewed files are stored locally in your user account's preferences.</li>
+</ul>
+
+<h2>The Moonlight Edit app</h2>
+<p>Moonlight Edit is the editor of Moonlight Commander as a standalone app. Everything above applies, with these specifics:</p>
+<ul>
+  <li>The app runs entirely locally on your Mac. It only opens and saves the files you choose yourself and sends them nowhere. There is no account, no cloud, no analytics, no crash reports and no advertising.</li>
+  <li>The only network connection is the check for new versions. On first launch, the app asks whether it may check at startup. Only if you agree does it fetch https://api.github.com/repos/patrickdoern/mcedit/releases/latest, at most once every 24 hours; the same happens when you choose "Check for Updates …" in the "Moonlight Edit" menu. No personal data is sent. Technically, GitHub inevitably sees your IP address and the user agent "Moonlight-Edit/&lt;version&gt;" with the app's version number; GitHub's privacy statement applies to this. The legal basis is your consent (Art. 6(1)(a) GDPR), which you can withdraw at any time in the "Moonlight Edit" menu under "Check for updates at startup". The app downloads and installs nothing by itself; if a newer version exists, it only shows a notice with a link to the download page.</li>
+  <li>Color scheme, window position and your answer about the update check are stored locally in your user account's preferences. macOS keeps recently opened files in its usual "Recent Items" list.</li>
 </ul>
 
 <h2>This website</h2>
