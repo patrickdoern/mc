@@ -109,6 +109,10 @@ Erzeugt ein signiertes, notarisiertes `build/mc.dmg` mit Verknüpfung auf „Pro
 
 Die App zeigt ihre Oberfläche nach der macOS-Systemsprache auf Deutsch oder Englisch; ist weder Deutsch noch Englisch eingestellt, erscheint Englisch. Die Sprache lässt sich in der App wählen unter Optionen → Konfiguration → „Sprache:“ („Automatisch“ folgt der Systemsprache) oder pro App in den Systemeinstellungen unter Allgemein → Sprache & Region → Apps; die Änderung gilt nach einem Neustart der App, die App fragt in der App-Auswahl danach, ob sie sich gleich neu starten soll. Die Skripte `mc` und `mcedit` folgen immer der Systemsprache. Tastenkürzel und Befehle sind in beiden Sprachen gleich.
 
+## Moonlight Edit
+
+Den Editor gibt es auch als eigenständige App: [Moonlight Edit](https://github.com/patrickdoern/mcedit) öffnet Textdateien ohne Dateipanels, mit denselben Tasten, Farbschemata und der Vorschau für Markdown und HTML. Sein `install.sh` legt ein eigenes `mcedit` nach `~/.local/bin`, das dann Moonlight Edit statt des Commanders öffnet. [Download (DMG, signiert und notarisiert)](https://github.com/patrickdoern/mcedit/releases/latest)
+
 ## Webseite
 
 `website/` enthält die statische Seite für moonlight-commander.org (Start, Impressum, Datenschutz, Lizenzen), deutsch im Wurzelverzeichnis und englisch unter `/en/`, mit Sprachumschalter. Sie läuft auf GitHub Pages; `.github/workflows/pages.yml` veröffentlicht `website/` bei jeder Änderung auf `main`. Der Download-Button der Seite zeigt auf das neueste GitHub-Release. Ein neues Release: `dist.sh`, dann `gh release create vX.Y build/mc.dmg --generate-notes`.

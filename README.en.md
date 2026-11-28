@@ -109,6 +109,10 @@ Copy `/Applications/Moonlight Commander.app` with `rsync`, `scp` or a USB stick,
 
 The app shows its interface in German or English according to the macOS system language; if neither German nor English is set, English is shown. The language can be chosen in the app under Options → Configuration → "Language:" ("Automatic" follows the system language) or per app in System Settings under General → Language & Region → Apps; the change takes effect after restarting the app, and the app asks whether to restart right away when you change it in the app. The scripts `mc` and `mcedit` always follow the system language. Keyboard shortcuts and commands are the same in both languages.
 
+## Moonlight Edit
+
+The editor is also available as a standalone app: [Moonlight Edit](https://github.com/patrickdoern/mcedit) opens text files without file panels, with the same keys, color schemes and the Markdown and HTML preview. Its `install.sh` puts its own `mcedit` into `~/.local/bin`, which then opens Moonlight Edit instead of the Commander. [Download (DMG, signed and notarized)](https://github.com/patrickdoern/mcedit/releases/latest)
+
 ## Website
 
 `website/` contains the static site for moonlight-commander.org (home, legal notice, privacy, licenses), German in the root directory and English under `/en/`, with a language switcher. It runs on GitHub Pages; `.github/workflows/pages.yml` publishes `website/` on every change to `main`. The site's download button points to the latest GitHub release. A new release: `dist.sh`, then `gh release create vX.Y build/mc.dmg --generate-notes`.
