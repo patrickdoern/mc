@@ -111,7 +111,7 @@ Die App zeigt ihre Oberfläche nach der macOS-Systemsprache auf Deutsch oder Eng
 
 ## Moonlight Edit
 
-Den Editor gibt es auch als eigenständige App: [Moonlight Edit](https://github.com/patrickdoern/mcedit) öffnet Textdateien ohne Dateipanels, mit denselben Tasten, Farbschemata und der Vorschau für Markdown und HTML. Sein `install.sh` legt ein eigenes `mcedit` nach `~/.local/bin`, das dann Moonlight Edit statt des Commanders öffnet. [Download (DMG, signiert und notarisiert)](https://github.com/patrickdoern/mcedit/releases/latest)
+Den Editor gibt es auch als eigenständige App: [Moonlight Edit](https://github.com/patrickdoern/mcedit) öffnet Textdateien ohne Dateipanels, mit denselben Tasten, Farbschemata und der Vorschau für Markdown und HTML. Sein Menüpunkt „Befehl mcedit installieren …“ (oder sein `install.sh`) legt ein eigenes `mcedit` nach `~/.local/bin`, das dann Moonlight Edit statt des Commanders öffnet. [Download (DMG, signiert und notarisiert)](https://github.com/patrickdoern/mcedit/releases/latest)
 
 ## Webseite
 
