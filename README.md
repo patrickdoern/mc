@@ -21,7 +21,7 @@ Bauen: `./scripts/build-libssh2.sh` baut OpenSSL und libssh2 einmalig statisch n
 
 ## Kommandozeile
 
-`./scripts/install.sh` legt `mc` und `mcedit` nach `~/.local/bin` (ein vorhandenes `mcedit`, das nicht von Moonlight Commander stammt, bleibt unverändert); ihre Meldungen erscheinen in der Systemsprache (Deutsch oder Englisch):
+Menü Moonlight Commander → „Befehle mc und mcedit installieren …“ legt `mc` und `mcedit` nach `~/.local/bin` und bietet an, den Ordner in `~/.zshrc` zum `PATH` hinzuzufügen; `./scripts/install.sh` erledigt das beim Bauen aus dem Quellcode ebenfalls. Ein vorhandenes `mcedit`, das nicht von Moonlight Commander stammt, bleibt unverändert. Die Meldungen der Befehle erscheinen in der Systemsprache (Deutsch oder Englisch):
 
 ```bash
 mc                    # aktuellen Ordner im aktiven Panel öffnen

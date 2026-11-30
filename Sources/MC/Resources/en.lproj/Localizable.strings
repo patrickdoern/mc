@@ -607,3 +607,14 @@
 "Nicht mehr automatisch zulassen: %@" = "Stop Allowing Automatically: %@";
 "Keine gekoppelten Macs" = "No paired Macs";
 "Befehl → Gekoppelte Macs … vergisst Kopplungen und nimmt „Immer zulassen“ zurück." = "Command → Paired Macs … forgets pairings and revokes \"Always Allow\".";
+"Befehle mc und mcedit installieren …" = "Install mc and mcedit Commands …";
+"Befehle mc und mcedit" = "mc and mcedit Commands";
+"Die Befehle sind nur in der gebündelten App enthalten (Entwicklungsbuild)." = "The commands are only included in the bundled app (development build).";
+"mc und mcedit nach ~/.local/bin installieren? Vorhandene Befehle von Moonlight Commander werden ersetzt." = "Install mc and mcedit to ~/.local/bin? Existing Moonlight Commander commands are replaced.";
+"Installieren" = "Install";
+"Installiert: %@" = "Installed: %@";
+"~/.local/bin/mcedit gehört zu einem anderen Editor und bleibt unverändert." = "~/.local/bin/mcedit belongs to another editor and is left unchanged.";
+"~/.local/bin steht noch nicht im PATH. Bitte in der Konfiguration der Shell ergänzen:" = "~/.local/bin is not in your PATH yet. Please add it to your shell configuration:";
+"~/.local/bin steht noch nicht im PATH. Eintrag in ~/.zshrc ergänzen?" = "~/.local/bin is not in your PATH yet. Add an entry to ~/.zshrc?";
+"Ergänzen" = "Add";
+"~/.zshrc ergänzt. Die Befehle stehen in neuen Terminalfenstern bereit." = "~/.zshrc updated. The commands are available in new terminal windows.";

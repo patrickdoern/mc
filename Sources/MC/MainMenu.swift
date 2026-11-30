@@ -20,6 +20,9 @@ enum MainMenu {
         let updates = item(localized("Nach Updates suchen …"), #selector(UpdateNotifier.checkNow))
         updates.target = UpdateNotifier.shared
         menu.addItem(updates)
+        let commands = item(localized("Befehle mc und mcedit installieren …"), #selector(CommandLineInstaller.install))
+        commands.target = CommandLineInstaller.shared
+        menu.addItem(commands)
         let imprint = item(localized("Impressum …"), #selector(AboutPanel.openImprint))
         imprint.target = AboutPanel.shared
         menu.addItem(imprint)

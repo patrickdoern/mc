@@ -12,6 +12,8 @@ cp "$bin" "$app/Contents/MacOS/MC"
 cp scripts/Info.plist "$app/Contents/Info.plist"
 cp Sources/MC/Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp -R Sources/MC/Resources/en.lproj "$app/Contents/Resources/en.lproj"
+mkdir "$app/Contents/Resources/bin"
+install -m 755 scripts/mc scripts/mcedit "$app/Contents/Resources/bin/"
 
 external_dependencies() {
     otool -L "$1" | awk 'NR > 1 && ($1 ~ /^\/opt\/homebrew\// || $1 ~ /^\/usr\/local\//) { print $1 }'
