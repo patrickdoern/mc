@@ -624,3 +624,13 @@
 "Ergänzen" = "Add";
 "~/.zshrc ergänzt. Die Befehle stehen in neuen Terminalfenstern bereit." = "~/.zshrc updated. The commands are available in new terminal windows.";
 "Das Passwort ist abgelaufen und muss auf dem Server geändert werden" = "The password has expired and must be changed on the server";
+"Kennwort wurde nicht angenommen" = "password was not accepted";
+"Ein Kennwort lässt sich nur für ein neues ZIP-Archiv setzen" = "A password can only be set for a new ZIP archive";
+"Ein Kennwort lässt sich nur für ZIP-Archive setzen" = "A password can only be set for ZIP archives";
+"„%@“ gibt es schon. Ein Kennwort lässt sich nur für ein neues ZIP-Archiv setzen." = "“%@” already exists. A password can only be set for a new ZIP archive.";
+"Kennwort (nur ZIP, leer = ohne):" = "Password (ZIP only, empty = none):";
+"Kennwort wiederholen:" = "Repeat password:";
+"Die Kennwörter stimmen nicht überein" = "The passwords do not match";
+"Verschlüsselung:" = "Encryption:";
+"AES-256 (sicher, Finder öffnet es nicht)" = "AES-256 (secure, Finder cannot open it)";
+"ZipCrypto (Finder öffnet es, schwach)" = "ZipCrypto (Finder can open it, weak)";

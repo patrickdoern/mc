@@ -13,6 +13,8 @@ public final class ArchiveFileSystem: FileSystem {
     private static let linePattern = try! NSRegularExpression(pattern: #"^([\-dlpcbs][rwxsStT\-]{9})[+@.]?\s+\S+\s+.+?\s+(\d+)\s+([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d{2}:\d{2}|\d{4})\s(.*)$"#)
 
     private let writable: Bool
+    /// Kennwort für ein neu angelegtes, verschlüsseltes ZIP.
+    private let password: ArchivePassword?
     private let lock = NSLock()
     private var model = Model()
     private var snapshot: Model?
@@ -30,10 +32,11 @@ public final class ArchiveFileSystem: FileSystem {
         ArchiveRewriter.formatArguments(for: name) != nil
     }
 
-    public init(path: String) throws {
+    public init(path: String, password: ArchivePassword? = nil) throws {
         archivePath = path
         identity = "archive://" + path
         writable = Self.isWritable(PosixPath.name(path))
+        self.password = password
         try load()
     }
 
@@ -236,7 +239,7 @@ public final class ArchiveFileSystem: FileSystem {
         }
         guard let job else { return }
         var failure: Error?
-        do { try ArchiveRewriter.apply(job.changes, to: archivePath) } catch { failure = error }
+        do { try ArchiveRewriter.apply(job.changes, to: archivePath, password: password) } catch { failure = error }
         try locked {
             defer { cleanUp() }
             do {

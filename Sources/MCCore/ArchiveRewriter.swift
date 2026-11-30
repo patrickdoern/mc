@@ -34,12 +34,17 @@ public enum ArchiveRewriter {
         return formats.first { $0.suffixes.contains { lower.hasSuffix($0) } }?.arguments
     }
 
-    public static func apply(_ changes: ArchiveChanges, to archivePath: String) throws {
+    /// Mit `password` entsteht ein verschlüsseltes ZIP; das geht nur beim Anlegen eines neuen Archivs.
+    public static func apply(_ changes: ArchiveChanges, to archivePath: String, password: ArchivePassword? = nil) throws {
         let name = PosixPath.name(archivePath)
-        guard let format = formatArguments(for: name) else { throw failure(name, nil) }
+        guard var format = formatArguments(for: name) else { throw failure(name, nil) }
         guard !changes.isEmpty else { return }
         let fileManager = FileManager.default
         let exists = fileManager.fileExists(atPath: archivePath)
+        if let password {
+            guard format.contains("zip"), !exists else { throw FileError(localized("Ein Kennwort lässt sich nur für ein neues ZIP-Archiv setzen")) }
+            format += ["--options", "zip:encryption=" + password.method.option]
+        }
         guard exists || (changes.deletions.isEmpty && changes.exactDeletions.isEmpty && changes.renames.isEmpty) else { throw failure(name, nil) }
         let id = UUID().uuidString
         let folder = PosixPath.parent(archivePath)
@@ -78,7 +83,7 @@ public enum ArchiveRewriter {
                 }
                 let list = work + "/replace.txt"
                 try write(replaced, to: list)
-                try run(base + ["-cf", output, "-X", list] + rules + (exists ? ["@" + current] : []) + additions.map(\.staged), archive: name)
+                try run(base + ["-cf", output, "-X", list] + rules + (exists ? ["@" + current] : []) + additions.map(\.staged), archive: name, passphrase: password?.passphrase)
                 current = output
             }
             if let permissions = try? fileManager.attributesOfItem(atPath: archivePath)[.posixPermissions] {
@@ -146,7 +151,7 @@ public enum ArchiveRewriter {
         return FileError(localized("Archiv lässt sich nicht schreiben: %@", (name + suffix) as NSString))
     }
 
-    private static func run(_ arguments: [String], archive name: String) throws {
-        if let detail = try Bsdtar(arguments, capturesOutput: false).failure() { throw failure(name, detail.isEmpty ? nil : detail) }
+    private static func run(_ arguments: [String], archive name: String, passphrase: String? = nil) throws {
+        if let detail = try Bsdtar(arguments, capturesOutput: false, passphrase: passphrase).failure() { throw failure(name, detail.isEmpty ? nil : detail) }
     }
 }

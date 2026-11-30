@@ -440,10 +440,10 @@ final class MainWindowController: NSWindowController {
         guard !names.isEmpty else { return }
         let message = names.count == 1 ? localized("„%@“ packen in Archiv:", names[0] as NSString) : localized("%ld Objekte packen in Archiv:", names.count)
         let proposal = ArchivePacking.defaultName(names: names, directory: source.path)
-        guard let text = Dialogs.prompt(title: localized("In Archiv packen"), message: message, value: proposal, confirm: localized("Packen")) else { return }
+        guard let (text, password) = Dialogs.packArchive(message: message, value: proposal) else { return }
         let archivePath = PosixPath.resolve(text, relativeTo: target.path, home: target.fileSystem.homePath)
         do {
-            try ArchivePacking.validate(archivePath: archivePath, on: target.fileSystem)
+            try ArchivePacking.validate(archivePath: archivePath, on: target.fileSystem, encrypted: password != nil)
         } catch {
             Dialogs.show(error: error)
             return
@@ -452,7 +452,7 @@ final class MainWindowController: NSWindowController {
         let sourceSystem = source.fileSystem
         let transfers = ArchivePacking.transfers(names: names, sourceDirectory: source.path, archivePath: source.isLocal ? archivePath : nil)
         runner.run(title: localized("Packen …"), options: options, { operation in
-            let archive = try ArchiveFileSystem(path: archivePath)
+            let archive = try ArchiveFileSystem(path: archivePath, password: password)
             try operation.copy(transfers, from: sourceSystem, to: archive)
         }, completion: { [weak self] in
             source.clearMarks()

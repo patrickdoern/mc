@@ -94,6 +94,31 @@ enum Dialogs {
         return dialog.run() == 0 ? field.stringValue : nil
     }
 
+    /// Name des Archivs und optional ein Kennwort (zweimal eingegeben). Leeres Kennwort heißt unverschlüsselt.
+    static func packArchive(message: String, value: String) -> (name: String, password: ArchivePassword?)? {
+        var name = value
+        var method = 0
+        let methods: [ArchivePassword.Method] = [.aes256, .zipCrypto]
+        while true {
+            let dialog = ClassicDialog(title: localized("In Archiv packen"), message: message)
+            let field = dialog.addText(value: name)
+            let password = dialog.addText(label: localized("Kennwort (nur ZIP, leer = ohne):"), secure: true)
+            let repeated = dialog.addText(label: localized("Kennwort wiederholen:"), secure: true)
+            let choice = dialog.addChoice(label: localized("Verschlüsselung:"), options: [localized("AES-256 (sicher, Finder öffnet es nicht)"), localized("ZipCrypto (Finder öffnet es, schwach)")], selected: method)
+            dialog.addButton(localized("Packen"), isDefault: true)
+            dialog.addButton(localized("Abbrechen"), isCancel: true)
+            guard dialog.run() == 0 else { return nil }
+            name = field.stringValue.trimmingCharacters(in: .whitespaces)
+            method = dialog.choice(choice)
+            guard !name.isEmpty else { return nil }
+            guard password.stringValue == repeated.stringValue else {
+                show(error: FileError(localized("Die Kennwörter stimmen nicht überein")))
+                continue
+            }
+            return (name, password.stringValue.isEmpty ? nil : ArchivePassword(password.stringValue, method: methods[method]))
+        }
+    }
+
     static func password(_ message: String) -> PasswordEntry? {
         let dialog = ClassicDialog(title: localized("Passwort"), message: message)
         let field = dialog.addText(secure: true)

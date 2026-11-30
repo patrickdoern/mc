@@ -123,6 +123,40 @@ extension ArchiveWriteTests {
         #expect(system.exists("/new.txt") == false)
     }
 
+    @Test(arguments: ArchivePassword.Method.allCases) func createsEncryptedZip(method: ArchivePassword.Method) throws {
+        let root = try makeSandbox()
+        try write("geheim", to: root + "/in/a.txt")
+        let archive = root + "/sicher.zip"
+        let system = try ArchiveFileSystem(path: archive, password: ArchivePassword("Kenn wört", method: method))
+        try makeOperation().copy([Transfer(source: root + "/in/a.txt", destination: "/a.txt")], from: local, to: system)
+        #expect(try names(archive) == ["a.txt"])
+        #expect(try Data(contentsOf: URL(fileURLWithPath: archive)).range(of: Data("geheim".utf8)) == nil)
+        let right = try Bsdtar(["-xOf", archive, "a.txt"], capturesOutput: true, passphrase: "Kenn wört")
+        #expect(right.output?.readDataToEndOfFile() == Data("geheim".utf8))
+        #expect(right.failure() == nil)
+        let wrong = try Bsdtar(["-xOf", archive, "a.txt"], capturesOutput: true, passphrase: "Kenn wort")
+        _ = wrong.output?.readDataToEndOfFile()
+        #expect(wrong.failure() != nil)
+        let none = try Bsdtar(["-xOf", archive, "a.txt"], capturesOutput: true)
+        _ = none.output?.readDataToEndOfFile()
+        #expect(none.failure() != nil)
+        #expect(leftovers(root).isEmpty)
+    }
+
+    @Test func passwordOnlyForNewZip() throws {
+        let root = try makeSandbox()
+        try write("x", to: root + "/in/a.txt")
+        let existing = root + "/da.zip"
+        try makeOperation().copy([Transfer(source: root + "/in/a.txt", destination: "/a.txt")], from: local, to: try ArchiveFileSystem(path: existing))
+        #expect(throws: FileError.self) { try ArchivePacking.validate(archivePath: existing, on: local, encrypted: true) }
+        #expect(throws: FileError.self) { try ArchivePacking.validate(archivePath: root + "/neu.tar.gz", on: local, encrypted: true) }
+        #expect(throws: Never.self) { try ArchivePacking.validate(archivePath: root + "/neu.zip", on: local, encrypted: true) }
+        #expect(throws: FileError.self) {
+            try ArchiveRewriter.apply(ArchiveChanges(additions: [(staged: root + "/in/a.txt", archive: "/b.txt")]), to: existing, password: ArchivePassword("pw"))
+        }
+        #expect(try names(existing) == ["a.txt"])
+    }
+
     @Test func failedCreationLeavesNoPartialFile() throws {
         let root = try makeSandbox()
         let archive = root + "/missing-folder/neu.zip"
