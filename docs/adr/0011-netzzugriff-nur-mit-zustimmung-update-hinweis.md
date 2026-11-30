@@ -1,6 +1,6 @@
 # ADR-0011: Die App greift nur mit Zustimmung ins Netz: Update-Hinweis per Abfrage der GitHub-Release-API, kein Auto-Update
 
-- Status: Accepted
+- Status: Superseded by ADR-0020
 - Datum: 2026-11-20
 
 ## Kontext

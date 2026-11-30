@@ -94,4 +94,42 @@ private let release = """
             try await UpdateCheck.check(installedVersion: "1.2") { _ in throw URLError(.notConnectedToInternet) }
         }
     }
+
+    @Test func findsDiskImageAsset() throws {
+        let text = #"{"tag_name": "v1.3", "html_url": "https://github.com/patrickdoern/mc/releases/tag/v1.3", "assets": [{"name": "notes.txt", "browser_download_url": "https://github.com/patrickdoern/mc/releases/download/v1.3/notes.txt"}, {"name": "mc.dmg", "browser_download_url": "https://github.com/patrickdoern/mc/releases/download/v1.3/mc.dmg"}]}"#
+        let info = try #require(UpdateCheck.parseRelease(json(text)))
+        #expect(info.download?.absoluteString == "https://github.com/patrickdoern/mc/releases/download/v1.3/mc.dmg")
+    }
+
+    @Test func ignoresDiskImagesOutsideGitHub() throws {
+        let text = #"{"tag_name": "v1.3", "html_url": "https://github.com/patrickdoern/mc/releases/tag/v1.3", "assets": [{"name": "mc.dmg", "browser_download_url": "http://example.com/mc.dmg"}]}"#
+        #expect(try #require(UpdateCheck.parseRelease(json(text))).download == nil)
+        #expect(try #require(UpdateCheck.parseRelease(json(release))).download == nil)
+    }
+
+    @Test func storesDownloadReplacingOldFile() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let location = directory.appendingPathComponent("download.tmp")
+        let destination = directory.appendingPathComponent("Moonlight Commander 1.3.dmg")
+        try Data("neu".utf8).write(to: location)
+        try Data("alt".utf8).write(to: destination)
+        let response = HTTPURLResponse(url: URL(string: "https://github.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)
+        try UpdateCheck.storeDownload(at: location, response: response, as: destination)
+        #expect(try Data(contentsOf: destination) == Data("neu".utf8))
+        #expect(!FileManager.default.fileExists(atPath: location.path))
+    }
+
+    @Test func rejectsFailedDownload() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let location = directory.appendingPathComponent("download.tmp")
+        let destination = directory.appendingPathComponent("mc.dmg")
+        try Data("Not Found".utf8).write(to: location)
+        let response = HTTPURLResponse(url: URL(string: "https://github.com")!, statusCode: 404, httpVersion: nil, headerFields: nil)
+        #expect(throws: FileError.self) { try UpdateCheck.storeDownload(at: location, response: response, as: destination) }
+        #expect(!FileManager.default.fileExists(atPath: destination.path))
+    }
 }

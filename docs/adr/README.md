@@ -14,7 +14,7 @@ Entscheidungen, die nicht aus dem Code ablesbar sind. Ein akzeptiertes ADR wird 
 | [0008](0008-sftp-passwoerter-im-schluesselbund.md) | SFTP-Passwörter liegen ausschließlich im macOS-Schlüsselbund | Accepted |
 | [0009](0009-tastenkuerzel-muessen-auf-deutscher-tastatur-gehen.md) | Eigene Tastenkürzel müssen auf einer deutschen Tastatur direkt erreichbar sein | Accepted |
 | [0010](0010-ftp-ueber-libcurl-remote-terminal-ueber-ssh.md) | FTP läuft über das System-libcurl, das Remote-Terminal über /usr/bin/ssh | Superseded by ADR-0015 |
-| [0011](0011-netzzugriff-nur-mit-zustimmung-update-hinweis.md) | Die App greift nur mit Zustimmung ins Netz: Update-Hinweis per Abfrage der GitHub-Release-API, kein Auto-Update | Accepted |
+| [0011](0011-netzzugriff-nur-mit-zustimmung-update-hinweis.md) | Die App greift nur mit Zustimmung ins Netz: Update-Hinweis per Abfrage der GitHub-Release-API, kein Auto-Update | Superseded by ADR-0020 |
 | [0012](0012-englische-oberflaeche-ueber-deutsche-schluessel.md) | Texte der App stehen auf Deutsch im Code und werden über `localized` mit englischer Tabelle und Systemsprache übersetzt | Superseded by ADR-0014 |
 | [0013](0013-website-auf-github-pages-zweisprachig.md) | Die Website läuft auf GitHub Pages unter moonlight-commander.org, mit je einer statischen Seite pro Sprache | Accepted |
 | [0014](0014-sprache-nach-system-und-in-der-app-waehlbar.md) | Texte der App stehen auf Deutsch im Code und werden über `localized` mit englischer Tabelle übersetzt; die Sprache folgt dem System und lässt sich in der App überschreiben | Accepted |
@@ -23,3 +23,4 @@ Entscheidungen, die nicht aus dem Code ablesbar sind. Ein akzeptiertes ADR wird 
 | [0017](0017-smb-ueber-netfs-einhaengen.md) | SMB-Freigaben werden über NetFS eingehängt und als lokale Panels gezeigt | Accepted |
 | [0018](0018-direktverbindung-ueber-eigenes-protokoll.md) | Zwei Moonlight Commander verbinden sich im lokalen Netz direkt über ein eigenes Protokoll mit TLS 1.3 und Kopplung per Codevergleich | Accepted |
 | [0019](0019-direktverbindung-gemerkte-kopplung.md) | Gekoppelte Macs werden am Zertifikats-Fingerabdruck wiedererkannt; der Codevergleich entfällt nur, wenn beide Seiten einander kennen | Accepted |
+| [0020](0020-update-auf-klick-laden-oeffnen-beenden.md) | Die App greift nur mit Zustimmung ins Netz; ein Update lädt sie nur auf ausdrücklichen Klick, öffnet die DMG und beendet sich | Accepted |

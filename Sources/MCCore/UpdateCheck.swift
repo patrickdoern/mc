@@ -29,10 +29,12 @@ public struct AppVersion: Comparable {
 public struct ReleaseInfo: Equatable {
     public let tag: String
     public let url: URL
+    public let download: URL?
 
-    public init(tag: String, url: URL) {
+    public init(tag: String, url: URL, download: URL? = nil) {
         self.tag = tag
         self.url = url
+        self.download = download
     }
 }
 
@@ -51,6 +53,12 @@ public enum UpdateCheck {
         let html_url: String?
         let prerelease: Bool?
         let draft: Bool?
+        let assets: [Asset]?
+    }
+
+    private struct Asset: Decodable {
+        let name: String?
+        let browser_download_url: String?
     }
 
     public static func request(installedVersion: String) -> URLRequest {
@@ -65,7 +73,20 @@ public enum UpdateCheck {
               response.prerelease != true, response.draft != true,
               let tag = response.tag_name, let link = response.html_url, let url = URL(string: link)
         else { return nil }
-        return ReleaseInfo(tag: tag, url: url)
+        let download = response.assets?.lazy
+            .filter { $0.name?.lowercased().hasSuffix(".dmg") == true }
+            .compactMap { $0.browser_download_url.flatMap(URL.init(string:)) }
+            .first { $0.scheme == "https" && $0.host == "github.com" }
+        return ReleaseInfo(tag: tag, url: url, download: download)
+    }
+
+    public static func storeDownload(at location: URL, response: URLResponse?, as destination: URL) throws {
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw FileError(localized("GitHub antwortet mit Status %ld", http.statusCode))
+        }
+        let manager = FileManager.default
+        if manager.fileExists(atPath: destination.path) { try manager.removeItem(at: destination) }
+        try manager.moveItem(at: location, to: destination)
     }
 
     public static func status(of data: Data, installedVersion: String) -> UpdateStatus {

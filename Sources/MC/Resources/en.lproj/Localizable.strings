@@ -217,6 +217,11 @@
 "Version %@ ist verfügbar (installiert: %@)." = "Version %@ is available (installed: %@).";
 "Download-Seite" = "Download Page";
 "Später" = "Later";
+"„Aktualisieren“ lädt das Update in den Ordner „Downloads“, öffnet es und beendet Moonlight Commander. Danach die App auf „Applications“ ziehen." = "“Update” downloads the update to your Downloads folder, opens it and quits Moonlight Commander. Then drag the app onto “Applications”.";
+"Aktualisieren" = "Update";
+"Update wird geladen" = "Downloading Update";
+"Download fehlgeschlagen: %@" = "Download failed: %@";
+"GitHub antwortet mit Status %ld" = "GitHub responded with status %ld";
 "Gehe zu" = "Go To";
 "Als Panel" = "As Panel";
 "Suche in %@" = "Search in %@";

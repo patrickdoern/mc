@@ -52,12 +52,60 @@ final class UpdateNotifier: NSObject {
 
     private func offer(_ release: ReleaseInfo, installed: String) {
         let version = release.tag.hasPrefix("v") ? String(release.tag.dropFirst()) : release.tag
-        let open = Dialogs.confirm(
-            title: localized("Update verfügbar"),
-            message: localized("Version %@ ist verfügbar (installiert: %@).", version as NSString, installed as NSString),
-            confirm: localized("Download-Seite"),
-            cancel: localized("Später")
-        )
-        if open { NSWorkspace.shared.open(release.url) }
+        let message = localized("Version %@ ist verfügbar (installiert: %@).", version as NSString, installed as NSString)
+        guard let download = release.download else {
+            if Dialogs.confirm(title: localized("Update verfügbar"), message: message, confirm: localized("Download-Seite"), cancel: localized("Später")) {
+                NSWorkspace.shared.open(release.url)
+            }
+            return
+        }
+        let dialog = ClassicDialog(title: localized("Update verfügbar"), message: message + "\n\n" + localized("„Aktualisieren“ lädt das Update in den Ordner „Downloads“, öffnet es und beendet Moonlight Commander. Danach die App auf „Applications“ ziehen."))
+        dialog.addButton(localized("Aktualisieren"), isDefault: true)
+        dialog.addButton(localized("Download-Seite"))
+        dialog.addButton(localized("Später"), isCancel: true)
+        switch dialog.run() {
+        case 0: update(from: download, version: version)
+        case 1: NSWorkspace.shared.open(release.url)
+        default: break
+        }
+    }
+
+    private func update(from download: URL, version: String) {
+        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        let destination = downloads.appendingPathComponent("Moonlight Commander \(version).dmg")
+        let dialog = ClassicDialog(title: localized("Update wird geladen"))
+        dialog.addProgress()
+        dialog.addButton(localized("Abbrechen"), isDefault: true, isCancel: true)
+        var outcome: Result<Void, Error>?
+        let task = URLSession.shared.downloadTask(with: download) { location, response, error in
+            let result = Result {
+                guard let location else { throw error ?? URLError(.unknown) }
+                try UpdateCheck.storeDownload(at: location, response: response, as: destination)
+            }
+            RunLoop.main.perform(inModes: [.common]) {
+                outcome = result
+                dialog.interrupt()
+            }
+        }
+        let observation = task.progress.observe(\.fractionCompleted) { [weak task] progress, _ in
+            guard let task else { return }
+            let detail = localized("%@ von %@", Formatting.exactSize(task.countOfBytesReceived) as NSString, Formatting.exactSize(max(task.countOfBytesExpectedToReceive, 0)) as NSString)
+            RunLoop.main.perform(inModes: [.common]) { dialog.updateProgress(path: destination.lastPathComponent, fraction: progress.fractionCompleted, detail: detail) }
+        }
+        task.resume()
+        _ = dialog.run()
+        observation.invalidate()
+        guard let outcome else {
+            task.cancel()
+            return
+        }
+        do {
+            try outcome.get()
+        } catch {
+            Dialogs.show(error: FileError(localized("Download fehlgeschlagen: %@", error.localizedDescription as NSString)))
+            return
+        }
+        NSWorkspace.shared.open(destination)
+        NSApp.terminate(nil)
     }
 }
