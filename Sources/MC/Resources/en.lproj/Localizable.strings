@@ -623,3 +623,4 @@
 "~/.local/bin steht noch nicht im PATH. Eintrag in ~/.zshrc ergänzen?" = "~/.local/bin is not in your PATH yet. Add an entry to ~/.zshrc?";
 "Ergänzen" = "Add";
 "~/.zshrc ergänzt. Die Befehle stehen in neuen Terminalfenstern bereit." = "~/.zshrc updated. The commands are available in new terminal windows.";
+"Das Passwort ist abgelaufen und muss auf dem Server geändert werden" = "The password has expired and must be changed on the server";

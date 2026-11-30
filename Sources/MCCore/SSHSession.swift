@@ -2,7 +2,7 @@ import CLibSSH2
 import Foundation
 
 final class SSHSession {
-    let handle: OpaquePointer
+    private(set) var handle: OpaquePointer
     private var socketDescriptor: Int32
     private let interaction: SSHInteraction
     private var jumpProcess: Process?
@@ -12,32 +12,53 @@ final class SSHSession {
         return true
     }()
 
+    /// Der Server hat nach den Schlüsselversuchen getrennt, meist wegen MaxAuthTries. `entry` ist das bereits
+    /// eingegebene Passwort, damit beim zweiten Anlauf nicht erneut gefragt wird.
+    private struct PublicKeyAttemptsExhausted: Error { let entry: PasswordEntry? }
+    private struct ConnectionLost: Error {}
+
     init(settings: SSHSettings, interaction: SSHInteraction) throws {
         _ = Self.initialized
         self.interaction = interaction
+        (socketDescriptor, jumpProcess, handle) = try Self.open(settings)
+        var tryPublicKeys = true
+        var carried: PasswordEntry?
+        while true {
+            do {
+                guard libssh2_session_handshake(handle, socketDescriptor) == 0 else { throw lastError("Handshake") }
+                try verifyHostKey(settings)
+                try authenticate(settings, tryPublicKeys: tryPublicKeys, carried: carried)
+                return
+            } catch let exhausted as PublicKeyAttemptsExhausted where tryPublicKeys {
+                // Viele Schlüssel im Agent (z. B. 1Password) verbrauchen die erlaubten Fehlversuche, bevor das
+                // Passwort an der Reihe ist. Dann neu verbinden und direkt mit Passwort anmelden.
+                disconnect()
+                tryPublicKeys = false
+                carried = exhausted.entry
+                (socketDescriptor, jumpProcess, handle) = try Self.open(settings)
+            } catch {
+                disconnect()
+                throw error
+            }
+        }
+    }
+
+    private static func open(_ settings: SSHSettings) throws -> (Int32, Process?, OpaquePointer) {
+        var descriptor: Int32
+        var process: Process?
         if let jump = settings.proxyJump {
-            let (descriptor, process) = try Self.connectViaJump(jump, settings: settings)
-            socketDescriptor = descriptor
-            jumpProcess = process
+            (descriptor, process) = try connectViaJump(jump, settings: settings)
         } else {
-            socketDescriptor = try Self.connectSocket(host: settings.hostName, port: settings.port)
+            descriptor = try connectSocket(host: settings.hostName, port: settings.port)
         }
         guard let handle = libssh2_session_init_ex(nil, nil, nil, nil) else {
-            Darwin.close(socketDescriptor)
-            jumpProcess?.terminate()
+            Darwin.close(descriptor)
+            process?.terminate()
             throw FileError(localized("SSH-Sitzung konnte nicht angelegt werden"))
         }
-        self.handle = handle
         libssh2_session_set_blocking(handle, 1)
         libssh2_session_set_timeout(handle, 30_000)
-        do {
-            guard libssh2_session_handshake(handle, socketDescriptor) == 0 else { throw lastError("Handshake") }
-            try verifyHostKey(settings)
-            try authenticate(settings)
-        } catch {
-            disconnect()
-            throw error
-        }
+        return (descriptor, process, handle)
     }
 
     func disconnect() {
@@ -182,32 +203,35 @@ final class SSHSession {
 
     private var isAuthenticated: Bool { libssh2_userauth_authenticated(handle) != 0 }
 
-    private func authenticate(_ settings: SSHSettings) throws {
+    /// Fehlercodes, nach denen die Verbindung nicht mehr nutzbar ist – im Gegensatz zu einer abgelehnten Anmeldung.
+    static func isConnectionLost(_ code: Int32) -> Bool {
+        [LIBSSH2_ERROR_SOCKET_DISCONNECT, LIBSSH2_ERROR_SOCKET_RECV, LIBSSH2_ERROR_SOCKET_SEND, LIBSSH2_ERROR_SOCKET_TIMEOUT, LIBSSH2_ERROR_TIMEOUT].contains(code)
+    }
+
+    private func authenticate(_ settings: SSHSettings, tryPublicKeys: Bool, carried: PasswordEntry?) throws {
         let user = settings.user
         guard let list = libssh2_userauth_list(handle, user, UInt32(user.utf8.count)) else {
             if isAuthenticated { return }
             throw lastError(localized("Anmeldung"))
         }
         let methods = String(cString: list).split(separator: ",").map(String.init)
-        if methods.contains("publickey") {
+        let triedKeys = tryPublicKeys && methods.contains("publickey")
+        if triedKeys {
             authenticateWithAgent(settings)
             if isAuthenticated { return }
-            for file in settings.identityFiles where FileManager.default.fileExists(atPath: file) {
+            for file in settings.identityFiles where !file.hasSuffix(".pub") && FileManager.default.fileExists(atPath: file) {
                 try authenticateWithKeyFile(file, user: user)
                 if isAuthenticated { return }
             }
         }
         if methods.contains("password") {
-            let account = "\(user)@\(settings.hostName):\(settings.port)"
-            if let saved = interaction.storedPassword(for: account) {
-                if login(user, password: saved) { return }
-                interaction.deletePassword(for: account)
-            }
-            for _ in 0..<3 {
-                guard let entry = interaction.requestPassword(localized("Passwort für %@:", "\(user)@\(settings.hostName)" as NSString), account: account) else { throw OperationAborted() }
-                guard login(user, password: entry.password) else { continue }
-                if entry.remember { interaction.savePassword(entry.password, for: account) }
-                return
+            var entry = carried
+            do {
+                if try authenticateWithPassword(settings, entry: &entry) { return }
+            } catch is ConnectionLost {
+                // libssh2 bemerkt die Trennung erst beim nächsten Paket, also beim Passwort.
+                if triedKeys { throw PublicKeyAttemptsExhausted(entry: entry) }
+                throw FileError(lastError(localized("Anmeldung")).message)
             }
         } else if methods.contains("keyboard-interactive") {
             try authenticateInteractively(settings)
@@ -216,11 +240,57 @@ final class SSHSession {
         throw FileError(localized("Anmeldung an %@ als %@ fehlgeschlagen", settings.hostName as NSString, user as NSString))
     }
 
-    private func login(_ user: String, password: String) -> Bool {
-        libssh2_userauth_password_ex(handle, user, UInt32(user.utf8.count), password, UInt32(password.utf8.count), nil) == 0
+    /// Erst das gespeicherte, dann das mitgebrachte, dann bis zu drei eingegebene Passwörter.
+    /// `entry` hält das zuletzt eingegebene Passwort, falls die Verbindung dabei abreißt.
+    private func authenticateWithPassword(_ settings: SSHSettings, entry: inout PasswordEntry?) throws -> Bool {
+        let user = settings.user
+        let account = "\(user)@\(settings.hostName):\(settings.port)"
+        if let saved = interaction.storedPassword(for: account) {
+            if try login(user, password: saved) { return true }
+            interaction.deletePassword(for: account)
+        }
+        if let given = entry, try login(user, password: given.password) {
+            if given.remember { interaction.savePassword(given.password, for: account) }
+            return true
+        }
+        for _ in 0..<3 {
+            guard let typed = interaction.requestPassword(localized("Passwort für %@:", "\(user)@\(settings.hostName)" as NSString), account: account) else { throw OperationAborted() }
+            entry = typed
+            guard try login(user, password: typed.password) else { continue }
+            if typed.remember { interaction.savePassword(typed.password, for: account) }
+            return true
+        }
+        return false
     }
 
+    /// `true` bei Erfolg, `false` bei falschem Passwort. Andere Fehler werden geworfen, damit nicht
+    /// auf einer toten Verbindung erneut nach dem Passwort gefragt wird.
+    private func login(_ user: String, password: String) throws -> Bool {
+        let code = libssh2_userauth_password_ex(handle, user, UInt32(user.utf8.count), password, UInt32(password.utf8.count), nil)
+        switch code {
+        case 0: return true
+        case LIBSSH2_ERROR_AUTHENTICATION_FAILED: return false
+        case LIBSSH2_ERROR_PASSWORD_EXPIRED: throw FileError(localized("Das Passwort ist abgelaufen und muss auf dem Server geändert werden"))
+        case _ where Self.isConnectionLost(code): throw ConnectionLost()
+        default: throw lastError(localized("Anmeldung"))
+        }
+    }
+
+    /// Öffentliche Schlüssel der IdentityFile-Einträge (Datei selbst, falls `.pub`, sonst die Datei daneben).
+    static func publicKeyBlobs(_ files: [String]) -> [Data] {
+        files.compactMap { file in
+            let path = file.hasSuffix(".pub") ? file : file + ".pub"
+            guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return nil }
+            let fields = text.split(whereSeparator: \.isWhitespace)
+            guard fields.count >= 2 else { return nil }
+            return Data(base64Encoded: String(fields[1]))
+        }
+    }
+
+    /// Mit `IdentitiesOnly` nur die Agent-Schlüssel, die als IdentityFile eingetragen sind – wie OpenSSH.
     private func authenticateWithAgent(_ settings: SSHSettings) {
+        let allowed = settings.identitiesOnly ? Self.publicKeyBlobs(settings.identityFiles) : nil
+        if allowed?.isEmpty == true { return }
         guard let agent = libssh2_agent_init(handle) else { return }
         defer {
             libssh2_agent_disconnect(agent)
@@ -230,9 +300,13 @@ final class SSHSession {
         guard libssh2_agent_connect(agent) == 0, libssh2_agent_list_identities(agent) == 0 else { return }
         var previous: UnsafeMutablePointer<libssh2_agent_publickey>?
         var identity: UnsafeMutablePointer<libssh2_agent_publickey>?
+        var offered = Set<Data>()
         while libssh2_agent_get_identity(agent, &identity, previous) == 0, let current = identity {
-            if libssh2_agent_userauth(agent, settings.user, current) == 0 { return }
             previous = current
+            // Doppelte Schlüssel (z. B. zweimal in 1Password) nur einmal anbieten; jeder Versuch zählt gegen MaxAuthTries.
+            let blob = Data(bytes: current.pointee.blob, count: current.pointee.blob_len)
+            guard offered.insert(blob).inserted, allowed?.contains(blob) != false else { continue }
+            if libssh2_agent_userauth(agent, settings.user, current) == 0 { return }
         }
     }
 

@@ -53,6 +53,8 @@ public struct SSHSettings {
     public let knownHostsFile: String
     /// Wert von ProxyJump aus der SSH-Konfiguration; die Verbindung läuft dann über `ssh -W`.
     public var proxyJump: String?
+    /// `IdentitiesOnly yes`: aus dem Agent nur die Schlüssel anbieten, die als IdentityFile eingetragen sind.
+    public var identitiesOnly = false
 
     /// Argumente für `/usr/bin/ssh`, die dieselbe Verbindung wie das SFTP-Panel aufbauen.
     public var sshArguments: [String] {
@@ -60,6 +62,7 @@ public struct SSHSettings {
         if let proxyJump { arguments += ["-J", proxyJump] }
         for file in identityFiles { arguments += ["-i", file] }
         if let identityAgent { arguments += ["-o", "IdentityAgent=" + identityAgent] }
+        if identitiesOnly { arguments += ["-o", "IdentitiesOnly=yes"] }
         arguments.append(hostName)
         return arguments
     }
@@ -87,7 +90,8 @@ public struct SSHSettings {
             identityFiles: (values["identityfile"] ?? []).map(expandHome),
             identityAgent: agent.flatMap { $0 == "none" || $0 == "SSH_AUTH_SOCK" ? nil : expandHome($0) },
             knownHostsFile: expandHome((values["userknownhostsfile"]?.first ?? "~/.ssh/known_hosts").split(separator: " ").first.map(String.init) ?? "~/.ssh/known_hosts"),
-            proxyJump: jump
+            proxyJump: jump,
+            identitiesOnly: values["identitiesonly"]?.first == "yes"
         )
     }
 
