@@ -8,7 +8,7 @@ Entscheidungen, die nicht aus dem Code ablesbar sind. Ein akzeptiertes ADR wird 
 | [0002](0002-sftp-ueber-libssh2.md) | SFTP läuft über libssh2 und liest die Konfiguration über `ssh -G` | Accepted |
 | [0003](0003-verteilung-ausserhalb-des-app-stores.md) | Moonlight Commander wird mit Developer ID außerhalb des App Stores verteilt und bringt seine Bibliotheken mit | Accepted |
 | [0004](0004-libssh2-und-openssl-statisch-aus-quellen.md) | libssh2 und OpenSSL werden aus geprüften Quellen statisch mit Deployment-Target macOS 14 gebaut | Accepted |
-| [0005](0005-terminal-ueber-swiftterm.md) | Das Terminal nutzt SwiftTerm in der letzten Version ohne unstabile Abhängigkeiten | Accepted |
+| [0005](0005-terminal-ueber-swiftterm.md) | Das Terminal nutzt SwiftTerm in der letzten Version ohne unstabile Abhängigkeiten | Superseded by ADR-0021 |
 | [0006](0006-dialoge-und-popups-im-norton-stil.md) | Alle Dialoge, Popups und Fortschrittsanzeigen sind eigene Views im Norton/mc-Stil | Accepted |
 | [0007](0007-live-aktualisierung-nur-fuer-lokale-panels.md) | Nur lokale Panels aktualisieren sich selbst, über FSEvents | Accepted |
 | [0008](0008-sftp-passwoerter-im-schluesselbund.md) | SFTP-Passwörter liegen ausschließlich im macOS-Schlüsselbund | Accepted |
@@ -24,3 +24,4 @@ Entscheidungen, die nicht aus dem Code ablesbar sind. Ein akzeptiertes ADR wird 
 | [0018](0018-direktverbindung-ueber-eigenes-protokoll.md) | Zwei Moonlight Commander verbinden sich im lokalen Netz direkt über ein eigenes Protokoll mit TLS 1.3 und Kopplung per Codevergleich | Accepted |
 | [0019](0019-direktverbindung-gemerkte-kopplung.md) | Gekoppelte Macs werden am Zertifikats-Fingerabdruck wiedererkannt; der Codevergleich entfällt nur, wenn beide Seiten einander kennen | Accepted |
 | [0020](0020-update-auf-klick-laden-oeffnen-beenden.md) | Die App greift nur mit Zustimmung ins Netz; ein Update lädt sie nur auf ausdrücklichen Klick, öffnet die DMG und beendet sich | Accepted |
+| [0021](0021-swiftterm-1x-linie.md) | Das Terminal nutzt SwiftTerm aus der 1.x-Linie, exakt gepinnt | Accepted |

@@ -10,3 +10,4 @@ updates:
       interval: monthly
     ignore:
       - dependency-name: "github.com/migueldeicaza/swiftterm"
+        versions: [">= 1.99.0"]

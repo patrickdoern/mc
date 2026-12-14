@@ -1,6 +1,6 @@
 # ADR-0005: Das Terminal nutzt SwiftTerm in der letzten Version ohne unstabile Abhängigkeiten
 
-- Status: Accepted
+- Status: Superseded by ADR-0021
 - Datum: 2026-11-18
 
 ## Kontext
