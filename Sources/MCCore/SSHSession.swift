@@ -30,8 +30,6 @@ final class SSHSession {
                 try authenticate(settings, tryPublicKeys: tryPublicKeys, carried: carried)
                 return
             } catch let exhausted as PublicKeyAttemptsExhausted where tryPublicKeys {
-                // Viele Schlüssel im Agent (z. B. 1Password) verbrauchen die erlaubten Fehlversuche, bevor das
-                // Passwort an der Reihe ist. Dann neu verbinden und direkt mit Passwort anmelden.
                 disconnect()
                 tryPublicKeys = false
                 carried = exhausted.entry
@@ -229,13 +227,13 @@ final class SSHSession {
             do {
                 if try authenticateWithPassword(settings, entry: &entry) { return }
             } catch is ConnectionLost {
-                // libssh2 bemerkt die Trennung erst beim nächsten Paket, also beim Passwort.
                 if triedKeys { throw PublicKeyAttemptsExhausted(entry: entry) }
                 throw FileError(lastError(localized("Anmeldung")).message)
             }
         } else if methods.contains("keyboard-interactive") {
-            try authenticateInteractively(settings)
+            let code = try authenticateInteractively(settings)
             if isAuthenticated { return }
+            if triedKeys, Self.isConnectionLost(code) { throw PublicKeyAttemptsExhausted(entry: nil) }
         }
         throw FileError(localized("Anmeldung an %@ als %@ fehlgeschlagen", settings.hostName as NSString, user as NSString))
     }
@@ -335,7 +333,6 @@ final class SSHSession {
         var offered = Set<Data>()
         while libssh2_agent_get_identity(agent, &identity, previous) == 0, let current = identity {
             previous = current
-            // Doppelte Schlüssel (z. B. zweimal in 1Password) nur einmal anbieten; jeder Versuch zählt gegen MaxAuthTries.
             let blob = Data(bytes: current.pointee.blob, count: current.pointee.blob_len)
             guard offered.insert(blob).inserted, allowed?.contains(blob) != false else { continue }
             if libssh2_agent_userauth(agent, settings.user, current) == 0 { return }
@@ -348,12 +345,12 @@ final class SSHSession {
         _ = libssh2_userauth_publickey_fromfile_ex(handle, user, UInt32(user.utf8.count), nil, file, passphrase)
     }
 
-    private func authenticateInteractively(_ settings: SSHSettings) throws {
+    private func authenticateInteractively(_ settings: SSHSettings) throws -> Int32 {
         let context = KeyboardInteractiveContext(interaction: interaction, label: "\(settings.user)@\(settings.hostName)")
         let pointer = Unmanaged.passRetained(context)
         defer { pointer.release() }
         libssh2_session_abstract(handle).pointee = pointer.toOpaque()
-        _ = libssh2_userauth_keyboard_interactive_ex(handle, settings.user, UInt32(settings.user.utf8.count)) { _, _, _, _, count, prompts, responses, abstract in
+        let code = libssh2_userauth_keyboard_interactive_ex(handle, settings.user, UInt32(settings.user.utf8.count)) { _, _, _, _, count, prompts, responses, abstract in
             guard let abstract, let prompts, let responses, let context = abstract.pointee else { return }
             let interactive = Unmanaged<KeyboardInteractiveContext>.fromOpaque(context).takeUnretainedValue()
             for index in 0..<Int(count) {
@@ -366,6 +363,7 @@ final class SSHSession {
             }
         }
         if context.cancelled { throw OperationAborted() }
+        return code
     }
 }
 
