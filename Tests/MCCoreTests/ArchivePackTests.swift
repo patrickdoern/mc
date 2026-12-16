@@ -143,6 +143,19 @@ extension ArchiveWriteTests {
         #expect(leftovers(root).isEmpty)
     }
 
+    @Test func abandonedReaderLeavesNoZombie() throws {
+        let root = try makeSandbox()
+        try write(String(repeating: "x", count: 1_000_000), to: root + "/in/gross.txt")
+        let archive = root + "/gross.zip"
+        try makeOperation().copy([Transfer(source: root + "/in/gross.txt", destination: "/gross.txt")], from: local, to: try ArchiveFileSystem(path: archive))
+        var tar: Bsdtar? = try Bsdtar(["-xOf", archive, "gross.txt"], capturesOutput: true)
+        let pid = try #require(tar?.pid)
+        #expect(kill(pid, 0) == 0)
+        tar?.terminate()
+        tar = nil
+        #expect(kill(pid, 0) == -1)
+    }
+
     @Test func passwordOnlyForNewZip() throws {
         let root = try makeSandbox()
         try write("x", to: root + "/in/a.txt")

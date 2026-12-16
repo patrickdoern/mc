@@ -5,7 +5,7 @@ final class Bsdtar {
     private static let errorLimit = 4096
 
     let output: FileHandle?
-    private var pid: pid_t = 0
+    private(set) var pid: pid_t = 0
     private var status: Int32?
     private let errorsDone = DispatchSemaphore(value: 0)
     private let lock = NSLock()
@@ -37,11 +37,13 @@ final class Bsdtar {
         var attributes: posix_spawnattr_t?
         posix_spawnattr_init(&attributes)
         defer { posix_spawnattr_destroy(&attributes) }
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGDEF))
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK))
         var defaults = sigset_t()
-        sigemptyset(&defaults)
-        sigaddset(&defaults, SIGPIPE)
+        sigfillset(&defaults)
         posix_spawnattr_setsigdefault(&attributes, &defaults)
+        var unblocked = sigset_t()
+        sigemptyset(&unblocked)
+        posix_spawnattr_setsigmask(&attributes, &unblocked)
         // Wie Foundation.Process: Argumente in Dateisystem-Darstellung, damit Pfade im Archiv gleich gefunden werden.
         let argv = ([Self.executable] + arguments).map { strdup(($0 as NSString).fileSystemRepresentation) } + [nil]
         let environment = ProcessInfo.processInfo.environment.merging(["LC_ALL": "C"]) { $1 }
@@ -65,6 +67,12 @@ final class Bsdtar {
             try? errors.close()
             self?.errorsDone.signal()
         }
+    }
+
+    deinit {
+        guard pid > 0, status == nil else { return }
+        kill(pid, SIGTERM)
+        _ = reap(blocking: true)
     }
 
     var isRunning: Bool { lock.withLock { reap(blocking: false) == nil } }
