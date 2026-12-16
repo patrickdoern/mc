@@ -3,6 +3,7 @@ import Foundation
 final class Bsdtar {
     private static let executable = "/usr/bin/bsdtar"
     private static let errorLimit = 4096
+    private static let prompt = "Enter passphrase:"
 
     let output: FileHandle?
     private(set) var pid: pid_t = 0
@@ -13,6 +14,7 @@ final class Bsdtar {
     private var asksForPassphrase = false
     private let passphrase: String?
     private var passphrasePrompts = 0
+    private var promptRemainder = ""
 
     /// Startet bsdtar in einer eigenen Sitzung ohne Terminal. Mit `passphrase` liest es das Kennwort daher
     /// immer von stdin – es steht nicht in der Prozessliste und hängt nicht an einem Terminal, falls der mc
@@ -24,7 +26,6 @@ final class Bsdtar {
         output = pipe?.fileHandleForReading
         let errorPipe = Pipe()
         if let input, let passphrase {
-            // Vor dem Start in den Puffer schreiben: Endet bsdtar früh, gibt es so kein SIGPIPE.
             input.fileHandleForWriting.write(Data((passphrase + "\n").utf8))
             try? input.fileHandleForWriting.close()
         }
@@ -44,7 +45,6 @@ final class Bsdtar {
         var unblocked = sigset_t()
         sigemptyset(&unblocked)
         posix_spawnattr_setsigmask(&attributes, &unblocked)
-        // Wie Foundation.Process: Argumente in Dateisystem-Darstellung, damit Pfade im Archiv gleich gefunden werden.
         let argv = ([Self.executable] + arguments).map { strdup(($0 as NSString).fileSystemRepresentation) } + [nil]
         let environment = ProcessInfo.processInfo.environment.merging(["LC_ALL": "C"]) { $1 }
         let envp = environment.map { strdup($0.key + "=" + $0.value) } + [nil]
@@ -54,7 +54,6 @@ final class Bsdtar {
         try? pipe?.fileHandleForWriting.close()
         try? errorPipe.fileHandleForWriting.close()
         guard code == 0 else { throw FileError(path: Self.executable, errno: code) }
-        // stderr blockierend lesen, bis bsdtar es schließt; readabilityHandler meldet das Ende hier nicht zuverlässig.
         let errors = errorPipe.fileHandleForReading
         DispatchQueue.global(qos: .utility).async { [weak self] in
             var buffer = [UInt8](repeating: 0, count: 4096)
@@ -78,7 +77,7 @@ final class Bsdtar {
     var isRunning: Bool { lock.withLock { reap(blocking: false) == nil } }
 
     func terminate() {
-        if isRunning { kill(pid, SIGTERM) }
+        lock.withLock { if reap(blocking: false) == nil { kill(pid, SIGTERM) } }
     }
 
     /// Exit-Status, sobald bsdtar beendet ist; nur unter `lock` aufrufen.
@@ -94,33 +93,27 @@ final class Bsdtar {
     }
 
     func failure() -> String? {
-        var status: Int32 = -1
-        while true {
-            // Nicht unter `lock` blockieren: `received` braucht ihn, während bsdtar noch schreibt.
-            var value: Int32 = 0
-            let result = waitpid(pid, &value, 0)
-            if result == pid { status = value; break }
-            if result == -1 && errno == EINTR { continue }
-            status = lock.withLock { self.status ?? -1 }
-            break
-        }
-        lock.withLock { if self.status == nil { self.status = status } }
+        var info = siginfo_t()
+        while waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT) == -1 && errno == EINTR {}
+        let status = lock.withLock { reap(blocking: true) ?? -1 }
         _ = errorsDone.wait(timeout: .now() + 1)
         return lock.withLock {
             if asksForPassphrase { return passphrase == nil ? localized("verschlüsselte Archive werden nicht unterstützt") : localized("Kennwort wurde nicht angenommen") }
-            // Normal beendet mit Exit-Code 0: unteres Byte 0 (kein Signal), Exit-Code im zweiten Byte.
             guard (status & 0x7f) != 0 || (status >> 8) & 0xff != 0 else { return nil }
-            return String(decoding: errors, as: UTF8.self).split(separator: "\n").first.map(String.init) ?? ""
+            return (String(decoding: errors, as: UTF8.self) + promptRemainder).split(separator: "\n").first.map(String.init) ?? ""
         }
     }
 
-    private func received(_ data: Data) {
+    func received(_ data: Data) {
         let encrypted: Bool = lock.withLock {
             if passphrase != nil {
-                // Die erste Abfrage beantwortet stdin; die Eingabeaufforderung gehört nicht in die Fehlermeldung.
-                let text = String(decoding: data, as: UTF8.self)
-                passphrasePrompts += text.components(separatedBy: "Enter passphrase:").count - 1
-                if errors.count < Self.errorLimit { errors.append(Data(text.replacingOccurrences(of: "Enter passphrase:", with: "").utf8)) }
+                let parts = (promptRemainder + String(decoding: data, as: UTF8.self)).components(separatedBy: Self.prompt)
+                passphrasePrompts += parts.count - 1
+                var text = parts.joined()
+                let tail = parts[parts.count - 1]
+                promptRemainder = (1..<Self.prompt.count).reversed().lazy.map { String(Self.prompt.prefix($0)) }.first { tail.hasSuffix($0) } ?? ""
+                text.removeLast(promptRemainder.count)
+                if errors.count < Self.errorLimit { errors.append(Data(text.utf8)) }
                 guard !asksForPassphrase, passphrasePrompts > 1 else { return false }
                 asksForPassphrase = true
                 return true

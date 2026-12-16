@@ -95,7 +95,8 @@ enum Dialogs {
     }
 
     /// Name des Archivs und optional ein Kennwort (zweimal eingegeben). Leeres Kennwort heißt unverschlüsselt.
-    static func packArchive(message: String, value: String) -> (name: String, password: ArchivePassword?)? {
+    /// Wirft `validate`, bleibt der Dialog mit den Eingaben offen.
+    static func packArchive(message: String, value: String, validate: (_ name: String, _ encrypted: Bool) throws -> Void) -> (name: String, password: ArchivePassword?)? {
         var name = value
         var method = 0
         let methods: [ArchivePassword.Method] = [.aes256, .zipCrypto]
@@ -105,6 +106,7 @@ enum Dialogs {
             let password = dialog.addText(label: localized("Kennwort (nur ZIP, leer = ohne):"), secure: true)
             let repeated = dialog.addText(label: localized("Kennwort wiederholen:"), secure: true)
             let choice = dialog.addChoice(label: localized("Verschlüsselung:"), options: [localized("AES-256 (sicher, Finder öffnet es nicht)"), localized("ZipCrypto (Finder öffnet es, schwach)")], selected: method)
+            dialog.addNote(localized("Dateinamen bleiben auch mit Kennwort lesbar."))
             dialog.addButton(localized("Packen"), isDefault: true)
             dialog.addButton(localized("Abbrechen"), isCancel: true)
             guard dialog.run() == 0 else { return nil }
@@ -113,6 +115,12 @@ enum Dialogs {
             guard !name.isEmpty else { return nil }
             guard password.stringValue == repeated.stringValue else {
                 show(error: FileError(localized("Die Kennwörter stimmen nicht überein")))
+                continue
+            }
+            do {
+                try validate(name, !password.stringValue.isEmpty)
+            } catch {
+                show(error: error)
                 continue
             }
             return (name, password.stringValue.isEmpty ? nil : ArchivePassword(password.stringValue, method: methods[method]))

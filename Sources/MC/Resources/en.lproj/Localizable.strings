@@ -634,3 +634,4 @@
 "Verschlüsselung:" = "Encryption:";
 "AES-256 (sicher, Finder öffnet es nicht)" = "AES-256 (secure, Finder cannot open it)";
 "ZipCrypto (Finder öffnet es, schwach)" = "ZipCrypto (Finder can open it, weak)";
+"Dateinamen bleiben auch mit Kennwort lesbar." = "File names stay readable even with a password.";

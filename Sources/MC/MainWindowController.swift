@@ -440,14 +440,11 @@ final class MainWindowController: NSWindowController {
         guard !names.isEmpty else { return }
         let message = names.count == 1 ? localized("„%@“ packen in Archiv:", names[0] as NSString) : localized("%ld Objekte packen in Archiv:", names.count)
         let proposal = ArchivePacking.defaultName(names: names, directory: source.path)
-        guard let (text, password) = Dialogs.packArchive(message: message, value: proposal) else { return }
-        let archivePath = PosixPath.resolve(text, relativeTo: target.path, home: target.fileSystem.homePath)
-        do {
-            try ArchivePacking.validate(archivePath: archivePath, on: target.fileSystem, encrypted: password != nil)
-        } catch {
-            Dialogs.show(error: error)
-            return
-        }
+        func resolve(_ name: String) -> String { PosixPath.resolve(name, relativeTo: target.path, home: target.fileSystem.homePath) }
+        guard let (text, password) = Dialogs.packArchive(message: message, value: proposal, validate: { name, encrypted in
+            try ArchivePacking.validate(archivePath: resolve(name), on: target.fileSystem, encrypted: encrypted)
+        }) else { return }
+        let archivePath = resolve(text)
         let options = TransferOptions(overwriteRule: Settings.overwriteRule, preserveAttributes: Settings.preserveAttributes, followSymlinks: false)
         let sourceSystem = source.fileSystem
         let transfers = ArchivePacking.transfers(names: names, sourceDirectory: source.path, archivePath: source.isLocal ? archivePath : nil)

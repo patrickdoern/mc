@@ -156,6 +156,15 @@ extension ArchiveWriteTests {
         #expect(kill(pid, 0) == -1)
     }
 
+    @Test func countsPassphrasePromptSplitAcrossReads() throws {
+        let tar = try Bsdtar(["--version"], capturesOutput: false, passphrase: "pw")
+        tar.received(Data("Enter passphrase:Enter pass".utf8))
+        tar.received(Data("phrase:".utf8))
+        #expect(tar.failure() == localized("Kennwort wurde nicht angenommen"))
+        let other = try Bsdtar(["--kein-schalter"], capturesOutput: false, passphrase: "pw")
+        #expect(other.failure()?.contains("Enter") == false)
+    }
+
     @Test func passwordOnlyForNewZip() throws {
         let root = try makeSandbox()
         try write("x", to: root + "/in/a.txt")
