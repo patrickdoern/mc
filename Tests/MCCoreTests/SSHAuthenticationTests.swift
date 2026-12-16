@@ -15,11 +15,25 @@ import CLibSSH2
         #expect(blobs == [Data(base64Encoded: key)!, Data(base64Encoded: key)!])
     }
 
+    @Test func readsPublicKeyFromPrivateKeyWithoutPubFile() throws {
+        let root = NSTemporaryDirectory() + "nc-ssh-" + UUID().uuidString
+        try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        #expect(try ProcessRunner.run("/usr/bin/ssh-keygen", ["-q", "-t", "ed25519", "-N", "geheim", "-f", root + "/key"]).succeeded)
+        let line = try String(contentsOfFile: root + "/key.pub", encoding: .utf8).split(separator: " ")
+        try FileManager.default.removeItem(atPath: root + "/key.pub")
+        #expect(SSHSession.publicKeyBlobs([root + "/key", root + "/fehlt"]) == [Data(base64Encoded: String(line[1]))!])
+        try "-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----\n".write(toFile: root + "/alt", atomically: true, encoding: .utf8)
+        #expect(SSHSession.publicKeyBlobs([root + "/key", root + "/alt"]) == nil)
+    }
+
     @Test func distinguishesLostConnectionFromRejectedLogin() {
         #expect(SSHSession.isConnectionLost(LIBSSH2_ERROR_SOCKET_DISCONNECT))
         #expect(SSHSession.isConnectionLost(LIBSSH2_ERROR_SOCKET_RECV))
         #expect(!SSHSession.isConnectionLost(LIBSSH2_ERROR_AUTHENTICATION_FAILED))
         #expect(!SSHSession.isConnectionLost(LIBSSH2_ERROR_PUBLICKEY_UNVERIFIED))
+        #expect(!SSHSession.isConnectionLost(LIBSSH2_ERROR_TIMEOUT))
+        #expect(!SSHSession.isConnectionLost(LIBSSH2_ERROR_SOCKET_TIMEOUT))
     }
 
     @Test func passesIdentitiesOnlyToSsh() {

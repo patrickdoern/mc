@@ -205,7 +205,7 @@ final class SSHSession {
 
     /// Fehlercodes, nach denen die Verbindung nicht mehr nutzbar ist – im Gegensatz zu einer abgelehnten Anmeldung.
     static func isConnectionLost(_ code: Int32) -> Bool {
-        [LIBSSH2_ERROR_SOCKET_DISCONNECT, LIBSSH2_ERROR_SOCKET_RECV, LIBSSH2_ERROR_SOCKET_SEND, LIBSSH2_ERROR_SOCKET_TIMEOUT, LIBSSH2_ERROR_TIMEOUT].contains(code)
+        [LIBSSH2_ERROR_SOCKET_DISCONNECT, LIBSSH2_ERROR_SOCKET_RECV, LIBSSH2_ERROR_SOCKET_SEND].contains(code)
     }
 
     private func authenticate(_ settings: SSHSettings, tryPublicKeys: Bool, carried: PasswordEntry?) throws {
@@ -276,20 +276,52 @@ final class SSHSession {
         }
     }
 
-    /// Öffentliche Schlüssel der IdentityFile-Einträge (Datei selbst, falls `.pub`, sonst die Datei daneben).
-    static func publicKeyBlobs(_ files: [String]) -> [Data] {
-        files.compactMap { file in
-            let path = file.hasSuffix(".pub") ? file : file + ".pub"
-            guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return nil }
-            let fields = text.split(whereSeparator: \.isWhitespace)
-            guard fields.count >= 2 else { return nil }
-            return Data(base64Encoded: String(fields[1]))
+    /// Öffentliche Schlüssel der IdentityFile-Einträge: aus der `.pub`-Datei (sie selbst oder daneben), sonst aus
+    /// dem privaten Schlüssel im OpenSSH-Format. `nil`, wenn sich ein vorhandener Schlüssel nicht lesen lässt.
+    static func publicKeyBlobs(_ files: [String]) -> [Data]? {
+        var blobs: [Data] = []
+        for file in files {
+            if let blob = publicKeyBlob(file) {
+                blobs.append(blob)
+            } else if FileManager.default.fileExists(atPath: file) {
+                return nil
+            }
         }
+        return blobs
+    }
+
+    private static func publicKeyBlob(_ file: String) -> Data? {
+        let path = file.hasSuffix(".pub") ? file : file + ".pub"
+        if let text = try? String(contentsOfFile: path, encoding: .utf8) {
+            let fields = text.split(whereSeparator: \.isWhitespace)
+            return fields.count >= 2 ? Data(base64Encoded: String(fields[1])) : nil
+        }
+        guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { return nil }
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        guard let begin = lines.firstIndex(of: "-----BEGIN OPENSSH PRIVATE KEY-----"),
+              let end = lines.firstIndex(of: "-----END OPENSSH PRIVATE KEY-----"), begin < end,
+              let data = Data(base64Encoded: lines[(begin + 1)..<end].joined()) else { return nil }
+        let magic = Data("openssh-key-v1\0".utf8)
+        guard data.starts(with: magic) else { return nil }
+        var offset = magic.count
+        func length() -> Int? {
+            guard offset + 4 <= data.count else { return nil }
+            let value = data[offset..<offset + 4].reduce(0) { $0 << 8 | Int($1) }
+            offset += 4
+            return value
+        }
+        func field() -> Data? {
+            guard let count = length(), offset + count <= data.count else { return nil }
+            offset += count
+            return data.subdata(in: offset - count..<offset)
+        }
+        guard field() != nil, field() != nil, field() != nil, let keys = length(), keys >= 1 else { return nil }
+        return field()
     }
 
     /// Mit `IdentitiesOnly` nur die Agent-Schlüssel, die als IdentityFile eingetragen sind – wie OpenSSH.
     private func authenticateWithAgent(_ settings: SSHSettings) {
-        let allowed = settings.identitiesOnly ? Self.publicKeyBlobs(settings.identityFiles) : nil
+        let allowed: [Data]? = settings.identitiesOnly ? Self.publicKeyBlobs(settings.identityFiles) : nil
         if allowed?.isEmpty == true { return }
         guard let agent = libssh2_agent_init(handle) else { return }
         defer {
