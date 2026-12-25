@@ -17,6 +17,7 @@
     var _paq = window._paq = window._paq || [];
     /* ohne Cookies, damit kein Einwilligungsbanner nötig ist */
     _paq.push(['disableCookies']);
+    _paq.push(['enableHeartBeatTimer']); /* Verweildauer */
     _paq.push(['trackPageView']);
     _paq.push(['enableLinkTracking']);
     (function() {
@@ -78,7 +79,7 @@
 
 <h3>Reach measurement with Matomo</h3>
 <p>I use the software Matomo to see how often the page is visited. Matomo runs on my own server at metrics.doern.eu; there is no external service provider, and the data is not passed on to third parties. Matomo is configured to set no cookies and to immediately shorten the IP address by two bytes, so that it can no longer be attributed to a person.</p>
-<p>The following is recorded: the page visited, the page you came from, date and time, approximate location (country and region from the shortened IP address), browser, operating system, device type, screen resolution and language, as well as clicks on outgoing links and downloads. I delete raw data after 180 days; only aggregated statistics remain. The legal basis is the legitimate interest in designing and improving the offering according to demand (Art. 6(1)(f) GDPR).</p>
+<p>The following is recorded: the page visited, the page you came from, date and time, time spent on the page, approximate location (country and region from the shortened IP address), browser, operating system, device type, screen resolution and language, as well as clicks on outgoing links and downloads. I delete raw data after 180 days; only aggregated statistics remain. The legal basis is the legitimate interest in designing and improving the offering according to demand (Art. 6(1)(f) GDPR).</p>
 <p>If your browser sends "Do Not Track", Matomo does not measure your visit. You can also object to the measurement here:</p>
 <iframe id="optout" src="https://metrics.doern.eu/index.php?module=CoreAdminHome&amp;action=optOut&amp;language=en&amp;backgroundColor=fdfbfb&amp;fontColor=1d1d1f&amp;fontSize=17px&amp;fontFamily=-apple-system%2CBlinkMacSystemFont%2C%22Helvetica%20Neue%22%2Csans-serif" style="border:0; width:100%; height:200px;" title="Objection to the reach measurement"></iframe>
 <script>
